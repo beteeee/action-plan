@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACTION PLAN // CLASSIFIED</title>
+<style>
+  /* ============================================================
+     RESET & BASE
+  ============================================================ */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --obsidian:   #050608;
+    --deep:       #080b10;
+    --surface:    #0d1117;
+    --panel:      #0f1520;
+    --border:     rgba(0,200,255,0.12);
+    --border-hot: rgba(0,200,255,0.55);
+    --blue:       #00c8ff;
+    --blue-dim:   rgba(0,200,255,0.5);
+    --blue-glow:  rgba(0,200,255,0.15);
+    --text:       #c8d6e5;
+    --text-dim:   #5a7a99;
+    --text-muted: #2d4a66;
+    --accent:     #00ffc8;
+    --accent-dim: rgba(0,255,200,0.6);
+    --red:        #ff3355;
+    --gold:       #f0c040;
+    --font-mono:  'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+    --font-sans:  'Inter', 'PingFang SC', 'Noto Sans SC', sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--obsidian);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 16px;
+    line-height: 1.85;
+    overflow-x: hidden;
+    min-height: 100vh;
+    cursor: default;
+  }
+
+  /* ============================================================
+     DYNAMIC BACKGROUND CANVAS
+  ============================================================ */
+  #bg-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* Slow breathing vignette */
+  .vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: radial-gradient(
+      ellipse 80% 80% at 50% 50%,
+      transparent 20%,
+      rgba(5,6,8,0.6) 70%,
+      rgba(5,6,8,0.92) 100%
+    );
+    pointer-events: none;
+    animation: vignette-breathe 8s ease-in-out infinite;
+  }
+  @keyframes vignette-breathe {
+    0%,100% { opacity: 0.85; }
+    50%      { opacity: 1; }
+  }
+
+  /* Scanlines */
+  .scanlines {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.04) 2px,
+      rgba(0,0,0,0.04) 4px
+    );
+    pointer-events: none;
+    animation: scanlines-drift 30s linear infinite;
+  }
+  @keyframes scanlines-drift {
+    from { transform: translateY(0); }
+    to   { transform: translateY(4px); }
+  }
+
+  /* ============================================================
+     LAYOUT WRAPPER
+  ============================================================ */
+  .wrapper {
+    position: relative;
+    z-index: 10;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 32px 120px;
+  }
+
+  /* ============================================================
+     NAV / TOP BAR
+  ============================================================ */
+  .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    background: rgba(5,6,8,0.88);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    margin: 0 -32px 0;
+  }
+
+  .top-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse-dot 3s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  @keyframes pulse-dot {
+    0%,100% { box-shadow: 0 0 0 0 rgba(0,255,200,0.6), 0 0 6px rgba(0,255,200,0.4); opacity:1; }
+    50%      { box-shadow: 0 0 0 5px rgba(0,255,200,0), 0 0 12px rgba(0,255,200,0.6); opacity:0.7; }
+  }
+
+  .top-bar-id {
+    font-size: 13px;
+    letter-spacing: 0.25em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .top-bar-right {
+    font-size: 13px;
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+  }
+
+  /* ============================================================
+     HERO / MANIFESTO
+  ============================================================ */
+  .hero {
+    padding: 100px 0 80px;
+    position: relative;
+  }
+
+  .hero-label {
+    font-size: 12px;
+    letter-spacing: 0.4em;
+    color: var(--blue);
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    opacity: 0.8;
+  }
+
+  .hero-title {
+    font-family: var(--font-sans);
+    font-size: clamp(52px, 8vw, 96px);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: #fff;
+    margin-bottom: 48px;
+    position: relative;
+  }
+
+  .hero-title .cursor {
+    display: inline-block;
+    width: 3px;
+    height: 0.9em;
+    background: var(--blue);
+    vertical-align: middle;
+    margin-left: 4px;
+    animation: blink-caret 0.75s step-end infinite;
+  }
+  @keyframes blink-caret {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0; }
+  }
+
+  .manifesto-block {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    margin-bottom: 60px;
+  }
+
+  .manifesto-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 28px 32px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.6s ease, background 0.6s ease;
+  }
+  .manifesto-item:hover {
+    border-color: var(--border-hot);
+    background: rgba(0,200,255,0.04);
+  }
+  .manifesto-item::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: linear-gradient(180deg, var(--blue) 0%, transparent 100%);
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+  .manifesto-item:hover::before { opacity: 1; }
+
+  .manifesto-tag {
+    font-size: 11px;
+    letter-spacing: 0.35em;
+    color: var(--blue);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    opacity: 0.7;
+  }
+
+  .manifesto-text {
+    font-size: 15px;
+    color: var(--text);
+    line-height: 1.9;
+  }
+
+  /* ============================================================
+     GLOW BUTTON
+  ============================================================ */
+  .glow-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    border: 1px solid var(--border-hot);
+    color: var(--blue);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 16px 36px;
+    cursor: pointer;
+    position: relative;
+    overflow: visible;
+    transition: color 0.4s, border-color 0.4s;
+    text-decoration: none;
+  }
+  .glow-btn::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border: 1px solid var(--blue);
+    opacity: 0;
+    filter: blur(8px);
+    transition: opacity 0.4s ease;
+    box-shadow:
+      0 0 20px 6px rgba(0,200,255,0.25),
+      0 0 60px 20px rgba(0,200,255,0.1),
+      inset 0 0 20px rgba(0,200,255,0.05);
+    pointer-events: none;
+  }
+  .glow-btn:hover::after { opacity: 1; }
+  .glow-btn:hover {
+    color: #fff;
+    border-color: var(--blue);
+    box-shadow:
+      0 0 15px 4px rgba(0,200,255,0.3),
+      0 0 40px 15px rgba(0,200,255,0.12),
+      inset 0 0 12px rgba(0,200,255,0.06);
+  }
+  .glow-btn .btn-icon { font-size: 14px; }
+
+  /* ============================================================
+     SECTION HEADERS
+  ============================================================ */
+  .section {
+    margin-top: 80px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 32px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-num {
+    font-size: 13px;
+    color: var(--blue);
+    letter-spacing: 0.2em;
+    opacity: 0.7;
+  }
+
+  .section-title {
+    font-family: var(--font-sans);
+    font-size: 26px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -0.01em;
+  }
+
+  .section-title-en {
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-left: auto;
+  }
+
+  /* ============================================================
+     PROFILE / TAGS
+  ============================================================ */
+  .profile-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+
+  .profile-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 20px 24px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    transition: border-color 0.5s, background 0.5s;
+  }
+  .profile-card:hover {
+    border-color: var(--border-hot);
+    background: rgba(0,200,255,0.03);
+  }
+
+  .profile-card-icon {
+    width: 34px; height: 34px;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    color: var(--blue);
+    background: rgba(0,200,255,0.05);
+  }
+
+  .profile-card-text { flex: 1; }
+  .profile-card-text strong {
+    display: block;
+    font-size: 14px;
+    color: #d0e8f8;
+    margin-bottom: 4px;
+    letter-spacing: 0.05em;
+  }
+  .profile-card-text span {
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  /* ============================================================
+     SKILL TAGS
+  ============================================================ */
+  .skill-section { margin-top: 28px; }
+  .skill-label {
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .skill-groups { display: flex; flex-direction: column; gap: 12px; }
+
+  .skill-group {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .skill-group-name {
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    color: var(--blue);
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding-top: 6px;
+    min-width: 70px;
+    opacity: 0.7;
+  }
+
+  .skill-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tag {
+    background: rgba(0,200,255,0.06);
+    border: 1px solid rgba(0,200,255,0.2);
+    color: var(--blue-dim);
+    font-size: 13px;
+    padding: 5px 14px;
+    letter-spacing: 0.1em;
+    transition: all 0.4s ease;
+    cursor: default;
+  }
+  .tag:hover {
+    background: rgba(0,200,255,0.14);
+    border-color: var(--blue);
+    color: #fff;
+    box-shadow: 0 0 10px rgba(0,200,255,0.2);
+  }
+
+  /* ============================================================
+     CHANNEL CARDS
+  ============================================================ */
+  .channel-list { display: flex; flex-direction: column; gap: 2px; }
+
+  .channel-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 0;
+    overflow: hidden;
+    transition: border-color 0.5s;
+  }
+  .channel-card:hover { border-color: var(--border-hot); }
+
+  .channel-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 20px 24px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .channel-num {
+    font-size: 12px;
+    color: var(--blue);
+    letter-spacing: 0.2em;
+    opacity: 0.6;
+    min-width: 28px;
+  }
+
+  .channel-name {
+    font-size: 16px;
+    color: #d0e8f8;
+    flex: 1;
+    font-weight: 500;
+  }
+
+  .channel-platform {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    padding: 3px 10px;
+  }
+
+  .channel-toggle {
+    font-size: 12px;
+    color: var(--text-muted);
+    transition: transform 0.4s ease;
+  }
+  .channel-card.open .channel-toggle { transform: rotate(180deg); }
+
+  .channel-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .channel-card.open .channel-body { max-height: 600px; }
+
+  .channel-content {
+    padding: 0 24px 24px 62px;
+    border-top: 1px solid var(--border);
+  }
+
+  .channel-content p {
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.85;
+    margin-top: 16px;
+  }
+
+  .channel-content .kw-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .kw-tag {
+    background: rgba(240,192,64,0.08);
+    border: 1px solid rgba(240,192,64,0.2);
+    color: rgba(240,192,64,0.7);
+    font-size: 12px;
+    padding: 4px 12px;
+    letter-spacing: 0.08em;
+  }
+
+  .channel-step {
+    margin-top: 14px;
+    padding: 16px 18px;
+    background: rgba(0,200,255,0.03);
+    border-left: 2px solid rgba(0,200,255,0.3);
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.8;
+  }
+
+  /* ============================================================
+     PHONE SCREEN / QUESTIONS
+  ============================================================ */
+  .questions-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+
+  .q-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 22px 24px;
+    position: relative;
+    transition: all 0.5s ease;
+  }
+  .q-card:hover {
+    border-color: rgba(0,200,255,0.4);
+    background: rgba(0,200,255,0.04);
+  }
+
+  .q-index {
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    color: var(--blue);
+    opacity: 0.5;
+    margin-bottom: 8px;
+  }
+
+  .q-text {
+    font-size: 15px;
+    color: var(--text);
+    line-height: 1.75;
+  }
+
+  .pass-criteria {
+    margin-top: 28px;
+    background: rgba(0,255,200,0.04);
+    border: 1px solid rgba(0,255,200,0.2);
+    padding: 20px 24px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .pass-icon { font-size: 18px; flex-shrink: 0; margin-top: 2px; }
+  .pass-text { font-size: 14px; color: var(--text-dim); line-height: 1.8; }
+  .pass-text strong { color: var(--accent); display: block; margin-bottom: 6px; font-size: 13px; letter-spacing: 0.2em; }
+
+  /* ============================================================
+     SPRINT MODE
+  ============================================================ */
+  .sprint-steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    margin-bottom: 32px;
+  }
+
+  .sprint-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 22px 20px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.5s;
+  }
+  .sprint-card:hover {
+    border-color: var(--border-hot);
+    background: rgba(0,200,255,0.04);
+  }
+  .sprint-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--blue), transparent);
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  .sprint-card:hover::after { opacity: 1; }
+
+  .sprint-num {
+    font-size: 36px;
+    font-weight: 900;
+    color: rgba(0,200,255,0.15);
+    font-family: var(--font-sans);
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .sprint-label {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+  .sprint-label strong { display: block; color: #d0e8f8; margin-bottom: 4px; font-size: 14px; }
+
+  /* ============================================================
+     SCHEDULE TABLE
+  ============================================================ */
+  .schedule-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .schedule-table thead tr {
+    border-bottom: 1px solid var(--border-hot);
+  }
+
+  .schedule-table thead th {
+    padding: 14px 18px;
+    text-align: left;
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    color: var(--blue);
+    text-transform: uppercase;
+    font-weight: 400;
+    opacity: 0.8;
+  }
+
+  .schedule-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.4s;
+  }
+  .schedule-table tbody tr:hover {
+    background: rgba(0,200,255,0.04);
+  }
+
+  .schedule-table td {
+    padding: 18px 18px;
+    color: var(--text-dim);
+    line-height: 1.7;
+    vertical-align: top;
+  }
+
+  .schedule-table td:first-child {
+    color: var(--blue);
+    white-space: nowrap;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    width: 150px;
+  }
+
+  /* ============================================================
+     COMM PRINCIPLES
+  ============================================================ */
+  .principles-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .principle-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    transition: all 0.4s;
+  }
+  .principle-item:hover {
+    border-color: var(--border-hot);
+    background: rgba(0,200,255,0.03);
+    transform: translateX(4px);
+  }
+
+  .principle-arrow {
+    color: var(--blue);
+    font-size: 12px;
+    opacity: 0.6;
+  }
+
+  .principle-text {
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  /* ============================================================
+     FOOTER
+  ============================================================ */
+  .footer {
+    margin-top: 100px;
+    padding-top: 32px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .footer-left {
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 0.2em;
+  }
+
+  .footer-right {
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+  }
+
+  /* ============================================================
+     MOUSE GLOW FOLLOWER
+  ============================================================ */
+  #mouse-glow {
+    position: fixed;
+    width: 400px; height: 400px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,200,255,0.05) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 5;
+    transform: translate(-50%, -50%);
+    transition: left 0.8s cubic-bezier(0.16,1,0.3,1), top 0.8s cubic-bezier(0.16,1,0.3,1);
+    mix-blend-mode: screen;
+  }
+
+  /* ============================================================
+     SCROLLBAR
+  ============================================================ */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--obsidian); }
+  ::-webkit-scrollbar-thumb { background: rgba(0,200,255,0.2); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0,200,255,0.4); }
+
+  /* ============================================================
+     ANIMATIONS / ENTRANCE
+  ============================================================ */
+  .fade-in {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+  .fade-in.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ============================================================
+     RESPONSIVE
+  ============================================================ */
+  @media (max-width: 768px) {
+    .wrapper { padding: 0 16px 80px; }
+    .manifesto-block { grid-template-columns: 1fr; }
+    .profile-grid { grid-template-columns: 1fr; }
+    .sprint-steps { grid-template-columns: 1fr 1fr; }
+    .questions-grid { grid-template-columns: 1fr; }
+    .hero-title { font-size: 48px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Background canvas -->
+<canvas id="bg-canvas"></canvas>
+<div class="vignette"></div>
+<div class="scanlines"></div>
+<!-- Mouse glow -->
+<div id="mouse-glow"></div>
+
+<!-- Top bar -->
+<div class="top-bar">
+  <div class="top-bar-left">
+    <div class="status-dot"></div>
+    <span class="top-bar-id">ACTION_PLAN // CONFIDENTIAL // REV.01</span>
+  </div>
+  <span class="top-bar-right" id="clock">--:--:--</span>
+</div>
+
+<!-- Main content -->
+<div class="wrapper">
+
+  <!-- ===== HERO / MANIFESTO ===== -->
+  <section class="hero">
+    <div class="hero-label">// MANIFESTO</div>
+    <h1 class="hero-title">
+      <span id="typewriter-text"></span><span class="cursor"></span>
+    </h1>
+
+    <div class="manifesto-block fade-in">
+      <div class="manifesto-item">
+        <div class="manifesto-tag">// 01 · CODE IS LAW</div>
+        <div class="manifesto-text">
+          代码即法律，兴趣即原教旨。<br>
+          我们不为市场而生，我们为"好玩"和"震撼"而死磕。
+        </div>
+      </div>
+      <div class="manifesto-item">
+        <div class="manifesto-tag">// 02 · NO MEDIOCRITY</div>
+        <div class="manifesto-text">
+          拒绝平庸的连接。没有勾心斗角，没有绩效考评。<br>
+          我们只在深夜的键盘声和焊锡的烟雾中认出同类。
+        </div>
+      </div>
+      <div class="manifesto-item" style="grid-column: 1 / -1;">
+        <div class="manifesto-tag">// 03 · ONE WEEK · ONE PIVOT</div>
+        <div class="manifesto-text">
+          给我一周时间，给我一个支点。<br>
+          我们不在乎吃什么、住哪里，我们只在乎当 Demo 跑通的那一秒——<strong style="color:#fff">人类是否会为之颤抖。</strong>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:12px; flex-wrap:wrap;" class="fade-in">
+      <button class="glow-btn" onclick="document.getElementById('sec1').scrollIntoView({behavior:'smooth'})">
+        <span class="btn-icon">→</span> 查看行动计划
+      </button>
+      <button class="glow-btn" style="border-color:rgba(0,255,200,0.3);color:var(--accent);" onclick="document.getElementById('schedule').scrollIntoView({behavior:'smooth'})">
+        <span class="btn-icon">◈</span> 周期日程
+      </button>
+    </div>
+  </section>
+
+  <!-- ===== SECTION 1: 人才画像 ===== -->
+  <section class="section fade-in" id="sec1">
+    <div class="section-header">
+      <span class="section-num">// 01</span>
+      <h2 class="section-title">我们要找什么样的人</h2>
+      <span class="section-title-en">TALENT PROFILE</span>
+    </div>
+
+    <div class="profile-grid">
+      <div class="profile-card">
+        <div class="profile-card-icon">⚡</div>
+        <div class="profile-card-text">
+          <strong>偏执的热情</strong>
+          <span>对技术或创意有偏执的热情，不介意做"没用"的东西。</span>
+        </div>
+      </div>
+      <div class="profile-card">
+        <div class="profile-card-icon">◈</div>
+        <div class="profile-card-text">
+          <strong>真实的自由</strong>
+          <span>当前处于自由状态，可全身心投入一周左右的线下集中活动。</span>
+        </div>
+      </div>
+      <div class="profile-card">
+        <div class="profile-card-icon">▲</div>
+        <div class="profile-card-text">
+          <strong>极简的需求</strong>
+          <span>能接受简单的生活条件：睡沙发、吃外卖、熬夜。</span>
+        </div>
+      </div>
+      <div class="profile-card">
+        <div class="profile-card-icon">✦</div>
+        <div class="profile-card-text">
+          <strong>开放的协作</strong>
+          <span>在团队中不搞政治，愿意分享和协作。</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="skill-section fade-in">
+      <div class="skill-label">// 具体技能方向（有一项即可）</div>
+      <div class="skill-groups">
+        <div class="skill-group">
+          <span class="skill-group-name">硬件</span>
+          <div class="skill-tags">
+            <span class="tag">Arduino</span>
+            <span class="tag">树莓派</span>
+            <span class="tag">传感器</span>
+            <span class="tag">电机控制</span>
+            <span class="tag">手搓物理装置</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <span class="skill-group-name">软件</span>
+          <div class="skill-tags">
+            <span class="tag">前后端</span>
+            <span class="tag">Unity</span>
+            <span class="tag">Unreal</span>
+            <span class="tag">Godot</span>
+            <span class="tag">AI模型训练</span>
+            <span class="tag">AI部署</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <span class="skill-group-name">艺术</span>
+          <div class="skill-tags">
+            <span class="tag">3D建模</span>
+            <span class="tag">像素画</span>
+            <span class="tag">UI/UX</span>
+            <span class="tag">声音设计</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <span class="skill-group-name">创意</span>
+          <div class="skill-tags">
+            <span class="tag">奇怪的玩法</span>
+            <span class="tag">叙事策划</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SECTION 2: 渠道 ===== -->
+  <section class="section fade-in" id="sec2">
+    <div class="section-header">
+      <span class="section-num">// 02</span>
+      <h2 class="section-title">从哪里找到这些人</h2>
+      <span class="section-title-en">RECRUITMENT CHANNELS</span>
+    </div>
+
+    <div class="channel-list">
+
+      <div class="channel-card" id="ch1">
+        <div class="channel-header" onclick="toggleChannel('ch1')">
+          <span class="channel-num">01</span>
+          <span class="channel-name">GitHub — 寻找"奇怪但个人风格强烈"的仓库</span>
+          <span class="channel-platform">GitHub</span>
+          <span class="channel-toggle">▼</span>
+        </div>
+        <div class="channel-body">
+          <div class="channel-content">
+            <p>筛选关键词：</p>
+            <div class="kw-list">
+              <span class="kw-tag">weird</span>
+              <span class="kw-tag">experimental</span>
+              <span class="kw-tag">useless</span>
+              <span class="kw-tag">just-for-fun</span>
+              <span class="kw-tag">creative-coding</span>
+            </div>
+            <p>筛选条件：Star 数低于 100（避免太火的），最近 3 个月有更新，README 里带有个人语气或奇怪项目说明。</p>
+            <div class="channel-step">
+              ▶ 查看仓库作者邮箱（GitHub profile 常见），发送简短个性化邮件：<br>
+              自我介绍 + 对他具体某个项目的兴趣 + 邀请参与一周线下实验（提供住宿和基本开销）
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="channel-card" id="ch2">
+        <div class="channel-header" onclick="toggleChannel('ch2')">
+          <span class="channel-num">02</span>
+          <span class="channel-name">B站 — 手搓硬件、机器人、AI生成类视频评论区</span>
+          <span class="channel-platform">Bilibili</span>
+          <span class="channel-toggle">▼</span>
+        </div>
+        <div class="channel-body">
+          <div class="channel-content">
+            <p>搜索关键词：</p>
+            <div class="kw-list">
+              <span class="kw-tag">手搓</span>
+              <span class="kw-tag">硬核DIY</span>
+              <span class="kw-tag">自制机器人</span>
+              <span class="kw-tag">AI生成</span>
+              <span class="kw-tag">单片机</span>
+            </div>
+            <p>目标视频特征：播放量不高（1000~20000），但评论里讨论技术细节较多。</p>
+            <div class="channel-step">
+              ▶ 寻找评论区中提出"改进方案"或"奇怪想法"的用户 → 点进主页确认是否有类似内容 → 私信联系：<br>
+              "注意到你对 XX 的评论，感觉你对这类东西有热情，我们正在组织一个线下小团队，想和你聊聊"
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="channel-card" id="ch3">
+        <div class="channel-header" onclick="toggleChannel('ch3')">
+          <span class="channel-num">03</span>
+          <span class="channel-name">Discord — 独立游戏开发者 & Mod 制作者社区</span>
+          <span class="channel-platform">Discord</span>
+          <span class="channel-toggle">▼</span>
+        </div>
+        <div class="channel-body">
+          <div class="channel-content">
+            <p>目标服务器：《Noita》《Starbound》《Dwarf Fortress》官方或粉丝服务器；游戏 Mod 开发服务器；Game Jam 类服务器</p>
+            <div class="kw-list">
+              <span class="kw-tag">#showcase</span>
+              <span class="kw-tag">#weird-ideas</span>
+              <span class="kw-tag">#random-projects</span>
+            </div>
+            <div class="channel-step">
+              ▶ 观察几天，找出发布过"非商业、纯好玩"项目的人 → 在频道里回复其作品（表达真实兴趣）→ 私信邀请
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="channel-card" id="ch4">
+        <div class="channel-header" onclick="toggleChannel('ch4')">
+          <span class="channel-num">04</span>
+          <span class="channel-name">AI 绘画 Prompt 交流群</span>
+          <span class="channel-platform">QQ / Wechat / TG</span>
+          <span class="channel-toggle">▼</span>
+        </div>
+        <div class="channel-body">
+          <div class="channel-content">
+            <p>目标群特征：偏实验、猎奇、探索模型边界的群体，而非商业插画教学。</p>
+            <div class="channel-step">
+              ▶ 在群里找出经常分享"失败但有趣"结果的人（例：尝试上百个 prompt 让 AI 画出某种荒谬概念）→ 加好友 → 第一句话引用他的某个具体作品，然后说明我们的活动
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="principles-list" style="margin-top: 24px;">
+      <div class="section-num" style="margin-bottom:12px; font-size:12px; letter-spacing:0.3em; color:var(--blue); opacity:0.7;">// 沟通原则</div>
+      <div class="principle-item">
+        <span class="principle-arrow">▶</span>
+        <span class="principle-text">每条消息都要个性化，提到对方具体做过的某件事</span>
+      </div>
+      <div class="principle-item">
+        <span class="principle-arrow">▶</span>
+        <span class="principle-text">不群发，不模板化</span>
+      </div>
+      <div class="principle-item">
+        <span class="principle-arrow">▶</span>
+        <span class="principle-text">目标：筛选出 10~15 个潜在人选，进行 15~20 分钟电话沟通</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SECTION 3: 电话筛选 ===== -->
+  <section class="section fade-in" id="sec3">
+    <div class="section-header">
+      <span class="section-num">// 03</span>
+      <h2 class="section-title">电话筛选</h2>
+      <span class="section-title-en">VIBE CHECK · NOT AN INTERVIEW</span>
+    </div>
+
+    <div class="questions-grid">
+      <div class="q-card">
+        <div class="q-index">QUESTION // 01</div>
+        <div class="q-text">最近一次让你熬夜到凌晨的、非工作相关的个人项目是什么？</div>
+      </div>
+      <div class="q-card">
+        <div class="q-index">QUESTION // 02</div>
+        <div class="q-text">如果你有一周完全自由的时间，最想做一个什么东西？</div>
+      </div>
+      <div class="q-card">
+        <div class="q-index">QUESTION // 03</div>
+        <div class="q-text">如果接下来一周我们就是吃外卖、睡沙发、作息完全跟着灵感走，你会不会觉得不舒服？</div>
+      </div>
+      <div class="q-card">
+        <div class="q-index">QUESTION // 04</div>
+        <div class="q-text">你在团队合作中最受不了哪种行为？</div>
+      </div>
+      <div class="q-card" style="grid-column: 1 / -1;">
+        <div class="q-index">QUESTION // 05</div>
+        <div class="q-text">讲一个你的怪癖（技术或生活上皆可）。</div>
+      </div>
+    </div>
+
+    <div class="pass-criteria fade-in">
+      <span class="pass-icon">✦</span>
+      <div class="pass-text">
+        <strong>// PASS CRITERIA</strong>
+        对方表达出明确的热情和好奇心，对短期艰苦条件没有抗拒，并且你能感觉到他是"同类"。
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SECTION 4: 极速试错 ===== -->
+  <section class="section fade-in" id="sec4">
+    <div class="section-header">
+      <span class="section-num">// 04</span>
+      <h2 class="section-title">一周极速试错模式</h2>
+      <span class="section-title-en">ONE WEEK SPRINT</span>
+    </div>
+
+    <div class="sprint-steps">
+      <div class="sprint-card">
+        <div class="sprint-num">01</div>
+        <div class="sprint-label">
+          <strong>筛选</strong>
+          经过线上深度对谈，邀请 3~5 位最契合的人才
+        </div>
+      </div>
+      <div class="sprint-card">
+        <div class="sprint-num">02</div>
+        <div class="sprint-label">
+          <strong>环境</strong>
+          提供个人住宅作为基地，同吃同住（沙发客模式），消除距离感
+        </div>
+      </div>
+      <div class="sprint-card">
+        <div class="sprint-num">03</div>
+        <div class="sprint-label">
+          <strong>任务</strong>
+          不设具体 KPI，目标只有一个：做出一个能让我们自己感到兴奋的原型
+        </div>
+      </div>
+      <div class="sprint-card">
+        <div class="sprint-num">04</div>
+        <div class="sprint-label">
+          <strong>评估</strong>
+          一周结束，通过观察创造力、协作精神和"爱玩"理念契合度，决定是否成为核心创始成员
+        </div>
+      </div>
+    </div>
+
+    <!-- Schedule -->
+    <div class="section-header" id="schedule" style="margin-top:48px;">
+      <span class="section-num">// 04.1</span>
+      <h2 class="section-title" style="font-size:20px;">每日流程框架</h2>
+      <span class="section-title-en">DAILY SCHEDULE</span>
+    </div>
+
+    <table class="schedule-table">
+      <thead>
+        <tr>
+          <th>时间节点</th>
+          <th>内容</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>周日 19:00</td>
+          <td>集合，一起吃晚饭，互相介绍。每人分享一个自己做过的最奇怪的小项目。集体讨论并投票决定本周要完成的一个具体目标。</td>
+        </tr>
+        <tr>
+          <td>周一 9:30</td>
+          <td>拆解目标，分工。自由组队或全栈混合。</td>
+        </tr>
+        <tr>
+          <td>周一 ~ 周四</td>
+          <td>白天工作，晚上 19:00 集体同步进度。允许任何人提出推翻原目标，但必须给出替代方案并由全员表决。</td>
+        </tr>
+        <tr>
+          <td>周五</td>
+          <td>全天集中冲刺。晚上进行内部演示，收集反馈。</td>
+        </tr>
+        <tr>
+          <td>周六 10:00</td>
+          <td>最终调试和打包。16:00 录制演示视频。19:00 结束聚餐，讨论是否继续下一周或解散。</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Footer -->
+  <div class="footer fade-in">
+    <div class="footer-left">
+      CLASSIFIED // INTERNAL USE ONLY<br>
+      DISTRIBUTION: CORE TEAM
+    </div>
+    <div class="footer-right">
+      GENERATED: 2026.04.15<br>
+      STATUS: ACTIVE
+    </div>
+  </div>
+
+</div><!-- /wrapper -->
+
+<script>
+/* ============================================================
+   CANVAS BACKGROUND — particle grid + slow nebula
+============================================================ */
+(function() {
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, particles = [], t = 0;
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  class Particle {
+    constructor() { this.reset(); }
+    reset() {
+      this.x  = Math.random() * W;
+      this.y  = Math.random() * H;
+      this.vx = (Math.random() - 0.5) * 0.15;
+      this.vy = (Math.random() - 0.5) * 0.15;
+      this.a  = Math.random() * 0.3 + 0.05;
+      this.r  = Math.random() * 1.2 + 0.3;
+    }
+    update() {
+      this.x += this.vx;
+      this.y += this.vy;
+      if (this.x < 0 || this.x > W || this.y < 0 || this.y > H) this.reset();
+    }
+    draw() {
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(0,200,255,${this.a})`;
+      ctx.fill();
+    }
+  }
+
+  function initParticles() {
+    particles = [];
+    const count = Math.floor((W * H) / 18000);
+    for (let i = 0; i < count; i++) particles.push(new Particle());
+  }
+
+  function drawNebula() {
+    // Slow-moving deep glow blobs
+    const blobs = [
+      { ox: 0.25, oy: 0.3,  sx: 0.04, sy: 0.03, r: W * 0.5, c: '0,80,160' },
+      { ox: 0.75, oy: 0.7,  sx: 0.03, sy: 0.04, r: W * 0.4, c: '0,40,100' },
+      { ox: 0.5,  oy: 0.15, sx: 0.02, sy: 0.025, r: W * 0.35, c: '0,60,120' },
+    ];
+    blobs.forEach(b => {
+      const x = (b.ox + Math.sin(t * b.sx) * 0.08) * W;
+      const y = (b.oy + Math.cos(t * b.sy) * 0.06) * H;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, b.r);
+      grad.addColorStop(0,   `rgba(${b.c},0.06)`);
+      grad.addColorStop(0.5, `rgba(${b.c},0.02)`);
+      grad.addColorStop(1,   `rgba(${b.c},0)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    });
+  }
+
+  function connectParticles() {
+    const maxDist = 120;
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < maxDist) {
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.strokeStyle = `rgba(0,150,200,${(1 - d / maxDist) * 0.08})`;
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  function loop() {
+    t += 0.004;
+    ctx.fillStyle = 'rgba(5,6,8,0.25)';
+    ctx.fillRect(0, 0, W, H);
+    drawNebula();
+    connectParticles();
+    particles.forEach(p => { p.update(); p.draw(); });
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', () => { resize(); initParticles(); });
+  resize();
+  initParticles();
+  loop();
+})();
+
+/* ============================================================
+   MOUSE GLOW FOLLOWER
+============================================================ */
+(function() {
+  const glow = document.getElementById('mouse-glow');
+  let mx = window.innerWidth / 2, my = window.innerHeight / 2;
+  document.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    glow.style.left = mx + 'px';
+    glow.style.top  = my + 'px';
+  });
+})();
+
+/* ============================================================
+   TYPEWRITER
+============================================================ */
+(function() {
+  const el   = document.getElementById('typewriter-text');
+  const text = '只有创造。';
+  let i = 0;
+  function type() {
+    if (i < text.length) {
+      el.textContent += text[i++];
+      setTimeout(type, 200 + Math.random() * 120);
+    }
+  }
+  setTimeout(type, 800);
+})();
+
+/* ============================================================
+   CLOCK
+============================================================ */
+(function() {
+  const clk = document.getElementById('clock');
+  function tick() {
+    const d = new Date();
+    const h = String(d.getHours()).padStart(2,'0');
+    const m = String(d.getMinutes()).padStart(2,'0');
+    const s = String(d.getSeconds()).padStart(2,'0');
+    clk.textContent = `SYS.TIME // ${h}:${m}:${s}`;
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
+
+/* ============================================================
+   CHANNEL ACCORDION
+============================================================ */
+function toggleChannel(id) {
+  const card = document.getElementById(id);
+  card.classList.toggle('open');
+}
+
+/* ============================================================
+   INTERSECTION OBSERVER FOR FADE-IN
+============================================================ */
+(function() {
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        obs.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.08 });
+  document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
+})();
+
+/* ============================================================
+   BUTTON GLOW RIPPLE
+============================================================ */
+(function() {
+  document.querySelectorAll('.glow-btn').forEach(btn => {
+    btn.addEventListener('mouseenter', function(e) {
+      // handled purely via CSS, nothing extra needed
+    });
+  });
+})();
+</script>
+
+<!-- ====== 背景音乐 ====== -->
+<audio id="bgm" loop preload="auto">
+  <source src="创世脉冲.mp3" type="audio/mpeg">
+</audio>
+
+<!-- 音乐控制按钮 -->
+<div id="music-toggle" class="music-ctrl" title="点击静音/恢复">
+  <svg id="music-icon-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+  </svg>
+  <svg id="music-icon-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+    <line x1="23" y1="9" x2="17" y2="15"></line>
+    <line x1="17" y1="9" x2="23" y2="15"></line>
+  </svg>
+</div>
+
+<style>
+  .music-ctrl {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    z-index: 9999;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,200,255,0.05);
+    border: 1px solid rgba(0,200,255,0.15);
+    border-radius: 50%;
+    color: var(--blue);
+    cursor: pointer;
+    transition: all 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    opacity: 0.6;
+  }
+  .music-ctrl:hover {
+    opacity: 1;
+    background: rgba(0,200,255,0.12);
+    border-color: rgba(0,200,255,0.45);
+    box-shadow:
+      0 0 15px rgba(0,200,255,0.3),
+      0 0 35px rgba(0,200,255,0.12),
+      0 0 60px rgba(0,200,255,0.05);
+    transform: scale(1.1);
+  }
+  .music-ctrl.playing {
+    opacity: 0.85;
+    animation: music-pulse 3s ease-in-out infinite;
+  }
+  @keyframes music-pulse {
+    0%, 100% { box-shadow: 0 0 6px rgba(0,200,255,0.1), 0 0 20px rgba(0,200,255,0.04); }
+    50% { box-shadow: 0 0 18px rgba(0,200,255,0.25), 0 0 45px rgba(0,200,255,0.1), 0 0 70px rgba(0,200,255,0.04); }
+  }
+</style>
+
+<script>
+(function() {
+  const bgm = document.getElementById('bgm');
+  const toggle = document.getElementById('music-toggle');
+  const iconOn = document.getElementById('music-icon-on');
+  const iconOff = document.getElementById('music-icon-off');
+  let isMuted = false;
+
+  // 自动播放：大部分浏览器阻止无交互自动播放，需要用户首次交互后触发
+  function tryPlay() {
+    bgm.volume = 0.5;
+    const p = bgm.play();
+    if (p) {
+      p.then(() => {
+        toggle.classList.add('playing');
+      }).catch(() => {
+        // 浏览器阻止了自动播放，等待用户点击
+        toggle.classList.remove('playing');
+      });
+    }
+  }
+
+  // 页面加载后立即尝试播放
+  tryPlay();
+
+  // 如果自动播放被阻止，监听任意用户交互来启动
+  function onFirstInteraction() {
+    if (bgm.paused && !isMuted) {
+      tryPlay();
+    }
+    document.removeEventListener('click', onFirstInteraction);
+    document.removeEventListener('keydown', onFirstInteraction);
+    document.removeEventListener('touchstart', onFirstInteraction);
+  }
+  document.addEventListener('click', onFirstInteraction);
+  document.addEventListener('keydown', onFirstInteraction);
+  document.addEventListener('touchstart', onFirstInteraction);
+
+  // 切换静音
+  toggle.addEventListener('click', function(e) {
+    e.stopPropagation();
+    if (bgm.paused) {
+      isMuted = false;
+      bgm.volume = 0.5;
+      bgm.play().then(() => {
+        toggle.classList.add('playing');
+        iconOn.style.display = '';
+        iconOff.style.display = 'none';
+      });
+    } else {
+      isMuted = !isMuted;
+      bgm.muted = isMuted;
+      iconOn.style.display = isMuted ? 'none' : '';
+      iconOff.style.display = isMuted ? '' : 'none';
+      toggle.classList.toggle('playing', !isMuted);
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
